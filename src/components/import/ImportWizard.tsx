@@ -48,7 +48,11 @@ export function ImportWizard() {
         const data = new Uint8Array(e.target?.result as ArrayBuffer);
         const wb = XLSX.read(data, { type: "array" });
         const sheet = wb.Sheets[wb.SheetNames[0]];
-        const json = XLSX.utils.sheet_to_json<Record<string, string>>(sheet, { defval: "", raw: false });
+        // Our own Excel reports carry a logo/title block above the column names,
+        // so start at the "Store Code" row when there is one near the top.
+        const top = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, blankrows: true, raw: false }).slice(0, 10);
+        const headerRow = top.findIndex((r) => r.some((c) => String(c ?? "").trim() === "Store Code"));
+        const json = XLSX.utils.sheet_to_json<Record<string, string>>(sheet, { defval: "", raw: false, ...(headerRow > 0 && { range: headerRow }) });
         finishParse(json);
       };
       reader.readAsArrayBuffer(file);

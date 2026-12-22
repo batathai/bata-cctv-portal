@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import { downloadThemedExcel } from "@/lib/reports/excelTheme";
 import type { StoreWithAssets, MaintenanceRecord, IncidentTicket, RecoveryStatus, RecoveryStageHistoryEntry, AuditRecord, DeviceSerialChange } from "@/types/database";
 import type { PriorityTier } from "@/lib/installation";
 import { currentSerialChange } from "@/lib/reports/serialHistory";
@@ -7,16 +7,12 @@ import { getStatusLabel } from "@/components/ui/Badge";
 import { countLiveStatuses, formatDateTime, type LiveRow } from "@/lib/monitoring";
 import { REPORT_STATUS_LABEL, formatDurationEn, lastUpdated, sortForReport } from "@/lib/reports/liveStatus";
 
-function download(wb: XLSX.WorkBook, filename: string) {
-  XLSX.writeFile(wb, filename);
-}
-
 // Trimmed from the original ~20-column dump down to what was asked to be
 // kept: dropped HDD Status, Playback Status, ISP, Hik-Connect Status,
 // Hik-Connect Owner, Cameras Working, Cameras Failed, Province, Supplier —
 // everything else (including NVR Brand/Model/Serial/Online, Cameras Total,
 // HDD Capacity) stays, since those were never asked to be removed.
-export function exportStoresToExcel(
+export async function exportStoresToExcel(
   stores: StoreWithAssets[],
   filename = "bata-asset-register.xlsx",
   // Asset Register only: adds the Top and old-serial columns plus a history sheet.
@@ -40,9 +36,7 @@ export function exportStoresToExcel(
     "HDD Capacity": s.asset?.hdd_capacity ?? "",
     };
   });
-  const ws = XLSX.utils.json_to_sheet(rows);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Asset Register");
+  const sheets = [{ name: "Asset Register", title: "Asset Register", rows: rows as Record<string, unknown>[], header: undefined as string[] | undefined }];
   if (extra) {
     const historyRows = stores.flatMap((s) =>
       extra.history
@@ -60,12 +54,12 @@ export function exportStoresToExcel(
         }))
     );
     const header = ["Store Code", "Store Name", "Top", "Old Serial", "New Serial", "Changed On", "Source", "Note"];
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(historyRows, { header }), "Serial History");
+    sheets.push({ name: "Serial History", title: "Serial History", rows: historyRows, header });
   }
-  download(wb, filename);
+  await downloadThemedExcel(sheets, filename);
 }
 
-export function exportMaintenanceToExcel(records: MaintenanceRecord[], storeMap: Map<string, StoreWithAssets>, filename = "bata-maintenance-history.xlsx") {
+export async function exportMaintenanceToExcel(records: MaintenanceRecord[], storeMap: Map<string, StoreWithAssets>, filename = "bata-maintenance-history.xlsx") {
   const rows = records.map((r) => ({
     "Ticket Ref": r.ticket_ref,
     "Store Code": storeMap.get(r.store_id)?.store_code,
@@ -78,10 +72,7 @@ export function exportMaintenanceToExcel(records: MaintenanceRecord[], storeMap:
     "Cost (THB)": r.cost,
     Technician: r.technician,
   }));
-  const ws = XLSX.utils.json_to_sheet(rows);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Maintenance History");
-  download(wb, filename);
+  await downloadThemedExcel([{ name: "Maintenance History", title: "Maintenance History", rows: rows }], filename);
 }
 
 // deriveRecoveryStatus(store) reads `recovery_status` — a category set once
@@ -151,7 +142,7 @@ function latestNoteFor(storeId: string, history: RecoveryStageHistoryEntry[]): s
  * the full recoveryStageHistory list (unfiltered — this function filters
  * per store itself).
  */
-export function exportWorkOrdersToExcel(
+export async function exportWorkOrdersToExcel(
   stores: StoreWithAssets[],
   tickets: IncidentTicket[],
   history: RecoveryStageHistoryEntry[],
@@ -170,10 +161,7 @@ export function exportWorkOrdersToExcel(
       Remark: latestNoteFor(s.id, history) ?? s.recovery_notes ?? "",
     };
   });
-  const ws = XLSX.utils.json_to_sheet(rows);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Work Orders Summary");
-  download(wb, filename);
+  await downloadThemedExcel([{ name: "Work Orders Summary", title: "Work Order Summary", rows: rows }], filename);
 }
 
 /**
@@ -201,7 +189,7 @@ export function exportWorkOrdersToExcel(
  * numbers as Device Status / Dashboard (decision 2026-10-14), plus each
  * store's work order columns as before.
  */
-export function exportExecutiveSummaryToExcel(
+export async function exportExecutiveSummaryToExcel(
   rows: LiveRow[],
   lastSyncIso: string | null,
   tickets: IncidentTicket[] = [],
@@ -217,12 +205,7 @@ export function exportExecutiveSummaryToExcel(
     { Metric: "Offline", Value: c.Offline },
     { Metric: "Not monitored", Value: c.NotMonitored },
   ];
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), "Summary");
-  XLSX.utils.book_append_sheet(
-    wb,
-    XLSX.utils.json_to_sheet(
-      sortForReport(rows).map((r) => {
+  const storeRows = sortForReport(rows).map((r) => {
         const s = r.store;
         // Real work orders only (open ticket or a stage someone set). needsRepair()
         // also guesses from old import / asset fields, which marked stores with
@@ -241,11 +224,14 @@ export function exportExecutiveSummaryToExcel(
           Cause: inWorkOrder ? causeLabel(s) : "",
           Remark: inWorkOrder ? latestNoteFor(s.id, history) ?? s.recovery_notes ?? "" : "",
         };
-      })
-    ),
-    "Store Status"
+      });
+  await downloadThemedExcel(
+    [
+      { name: "Summary", title: "Executive Report", rows: summaryRows },
+      { name: "Store Status", title: "Store Status", rows: storeRows },
+    ],
+    filename
   );
-  download(wb, filename);
 }
 
 /** Most recent survey (audit_history row) for a store, or null if it's never been surveyed. */
@@ -266,7 +252,7 @@ function latestAuditFor(storeId: string, audits: AuditRecord[]): AuditRecord | n
  * reason, notes) come from that store's most recent audit_history row
  * instead, and are blank for a store that's never been surveyed.
  */
-export function exportSurveyToExcel(stores: StoreWithAssets[], audits: AuditRecord[], filename = "bata-survey-report.xlsx") {
+export async function exportSurveyToExcel(stores: StoreWithAssets[], audits: AuditRecord[], filename = "bata-survey-report.xlsx") {
   const rows = stores.map((s) => {
     const latest = latestAuditFor(s.id, audits);
     return {
@@ -289,8 +275,5 @@ export function exportSurveyToExcel(stores: StoreWithAssets[], audits: AuditReco
       Notes: latest?.notes ?? "",
     };
   });
-  const ws = XLSX.utils.json_to_sheet(rows);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Survey Report");
-  download(wb, filename);
+  await downloadThemedExcel([{ name: "Survey Report", title: "Survey Report", rows: rows }], filename);
 }

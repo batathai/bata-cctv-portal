@@ -289,6 +289,25 @@ export async function fetchSerialHistory(storeId: string): Promise<DeviceSerialC
   return data as DeviceSerialChange[];
 }
 
+/**
+ * Every serial change at every store, newest first (for the Asset Register
+ * export). Throws on a failed query, so a file is never saved with the history
+ * silently missing.
+ */
+export async function fetchAllSerialHistory(): Promise<DeviceSerialChange[]> {
+  if (!isSupabaseConfigured) return [];
+
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("device_serial_history")
+    .select("*")
+    .order("changed_on", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (error || !data) throw new Error(error?.message ?? "no data");
+  return data as DeviceSerialChange[];
+}
+
 /** Installation Project: 1 row per store being installed. */
 export async function fetchInstallationProjects(): Promise<InstallationProject[]> {
   if (!isSupabaseConfigured) return generateMockData().installationProjects;

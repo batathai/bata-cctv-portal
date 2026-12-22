@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { BATA_LOGO_PNG, BATA_LOGO_WIDTH, BATA_LOGO_HEIGHT } from "@/lib/reports/logo";
 import type { PriorityTier } from "@/lib/installation";
 import { currentSerialChange } from "@/lib/reports/serialHistory";
 import type { StoreWithAssets, MaintenanceRecord, DeviceSerialChange } from "@/types/database";
@@ -10,28 +11,46 @@ import { REPORT_STATUS_LABEL, formatDurationEn, lastUpdated, sortForReport } fro
 
 const BRAND_RED = "#D71920";
 
+// Shared white/red table look for every PDF report.
+const TABLE_THEME = {
+  theme: "grid" as const,
+  headStyles: { fillColor: [215, 25, 32] as [number, number, number], textColor: 255, fontStyle: "bold" as const },
+  styles: { lineColor: [227, 196, 198] as [number, number, number], lineWidth: 0.1, textColor: 51 },
+  alternateRowStyles: { fillColor: [253, 235, 236] as [number, number, number] },
+  margin: { top: 28, left: 14, right: 14, bottom: 14 },
+};
+const TABLE_STYLES = { lineColor: [227, 196, 198] as [number, number, number], lineWidth: 0.1, textColor: 51 };
+
 function header(doc: jsPDF, title: string) {
-  doc.setFillColor(BRAND_RED);
-  doc.rect(0, 0, doc.internal.pageSize.getWidth(), 20, "F");
-  doc.setTextColor("#FFFFFF");
-  doc.setFontSize(14);
-  doc.text("BATA CCTV Command Center", 14, 13);
-  doc.setFontSize(10);
-  doc.text(title, doc.internal.pageSize.getWidth() - 14, 13, { align: "right" });
+  const width = doc.internal.pageSize.getWidth();
+  const logoWidth = 36;
+  doc.addImage(BATA_LOGO_PNG, "PNG", 14, 8, logoWidth, (logoWidth * BATA_LOGO_HEIGHT) / BATA_LOGO_WIDTH, "bata-logo", "FAST");
+  doc.setTextColor(BRAND_RED);
+  doc.setFontSize(15);
+  doc.text(title, width - 14, 13, { align: "right" });
+  doc.setTextColor("#5C5C5C");
+  doc.setFontSize(8);
+  doc.text("BATA Thailand · CCTV Command Center", width - 14, 18, { align: "right" });
+  doc.setDrawColor(BRAND_RED);
+  doc.setLineWidth(0.8);
+  doc.line(14, 21, width - 14, 21);
   doc.setTextColor("#333333");
 }
 
-function footer(doc: jsPDF) {
+// Run last, so pages added by long tables get the header too.
+function finish(doc: jsPDF, title: string) {
   const pageCount = doc.getNumberOfPages();
+  const width = doc.internal.pageSize.getWidth();
+  const height = doc.internal.pageSize.getHeight();
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
+    header(doc, title);
+    doc.setDrawColor(BRAND_RED);
+    doc.setLineWidth(0.3);
+    doc.line(14, height - 12, width - 14, height - 12);
     doc.setFontSize(8);
     doc.setTextColor("#8A8A8A");
-    doc.text(
-      `Generated ${new Date().toLocaleDateString()} · Page ${i} of ${pageCount}`,
-      14,
-      doc.internal.pageSize.getHeight() - 8
-    );
+    doc.text(`Generated ${new Date().toLocaleDateString("en-GB")} · Page ${i} of ${pageCount}`, 14, height - 8);
   }
 }
 
@@ -43,9 +62,10 @@ export function exportAssetRegisterPdf(
   filename = "bata-asset-register.pdf"
 ) {
   const doc = new jsPDF({ orientation: "landscape" });
-  header(doc, "Asset Register");
+  const title = "Asset Register";
 
   autoTable(doc, {
+    ...TABLE_THEME,
     startY: 28,
     head: [["Store Code", "Store Name", "Top", "Region", "Zone", "Status", "NVR Brand", "NVR Model", "NVR Serial", "Previous Serial", "Changed On", "NVR Online", "Cameras Total", "HDD Capacity"]],
     body: stores.map((s) => {
@@ -67,11 +87,10 @@ export function exportAssetRegisterPdf(
       s.asset?.hdd_capacity ?? "",
       ];
     }),
-    headStyles: { fillColor: [215, 25, 32] },
-    styles: { fontSize: 7 },
+    styles: { ...TABLE_STYLES, fontSize: 7 },
   });
 
-  footer(doc);
+  finish(doc, title);
   doc.save(filename);
 }
 
@@ -82,7 +101,7 @@ export function exportAssetRegisterPdf(
  */
 export function exportExecutivePdf(rows: LiveRow[], lastSyncIso: string | null) {
   const doc = new jsPDF();
-  header(doc, "Executive Report");
+  const title = "Executive Report";
 
   const c = countLiveStatuses(rows);
   doc.setFontSize(11);
@@ -91,6 +110,7 @@ export function exportExecutivePdf(rows: LiveRow[], lastSyncIso: string | null) 
   doc.text(`Last status sync: ${formatDateTime(lastSyncIso) || "never"} (Bangkok time)`, 14, 36);
 
   autoTable(doc, {
+    ...TABLE_THEME,
     startY: 41,
     head: [["DVR Status", "Stores"]],
     body: [
@@ -99,11 +119,11 @@ export function exportExecutivePdf(rows: LiveRow[], lastSyncIso: string | null) 
       ["Offline", String(c.Offline)],
       ["Not monitored", String(c.NotMonitored)],
     ],
-    headStyles: { fillColor: [51, 51, 51] },
   });
 
   const y = (doc as any).lastAutoTable.finalY + 10;
   autoTable(doc, {
+    ...TABLE_THEME,
     startY: y,
     head: [["Store Code", "Store Name", "Zone", "DVR Status", "Offline for", "Last updated"]],
     body: sortForReport(rows).map((r) => [
@@ -114,17 +134,16 @@ export function exportExecutivePdf(rows: LiveRow[], lastSyncIso: string | null) 
       formatDurationEn(r.offlineMinutes),
       lastUpdated(r),
     ]),
-    headStyles: { fillColor: [215, 25, 32] },
-    styles: { fontSize: 8 },
+    styles: { ...TABLE_STYLES, fontSize: 8 },
   });
 
-  footer(doc);
+  finish(doc, title);
   doc.save("bata-executive-report.pdf");
 }
 
 export function exportStoreDetailPdf(store: StoreWithAssets, records: MaintenanceRecord[]) {
   const doc = new jsPDF();
-  header(doc, `Store Detail — ${store.store_code}`);
+  const title = `Store Detail — ${store.store_code}`;
 
   doc.setFontSize(12);
   doc.text(`${store.store_name} (${store.store_code})`, 14, 30);
@@ -133,6 +152,7 @@ export function exportStoreDetailPdf(store: StoreWithAssets, records: Maintenanc
   doc.text(`Overall Status: ${getStatusLabel(store.overall_status)}`, 14, 42);
 
   autoTable(doc, {
+    ...TABLE_THEME,
     startY: 48,
     head: [["NVR", "Camera", "Storage", "Network"]],
     body: [[
@@ -141,34 +161,34 @@ export function exportStoreDetailPdf(store: StoreWithAssets, records: Maintenanc
       `${store.asset?.hdd_capacity ?? ""} (${store.asset?.hdd_status ?? ""})`,
       `${store.asset?.isp ?? ""} / ${store.asset?.internet_type ?? ""}`,
     ]],
-    styles: { fontSize: 8, cellWidth: "wrap" },
-    headStyles: { fillColor: [215, 25, 32] },
+    styles: { ...TABLE_STYLES, fontSize: 8 },
   });
 
   const y = (doc as any).lastAutoTable.finalY + 10;
   doc.setFontSize(10);
   doc.text("Maintenance History", 14, y);
   autoTable(doc, {
+    ...TABLE_THEME,
     startY: y + 4,
     head: [["Date", "Problem", "Resolution", "Cost (THB)", "Technician"]],
     body: records.map((r) => [r.issue_date, r.problem ?? "", r.resolution ?? "", r.cost.toLocaleString(), r.technician ?? ""]),
-    styles: { fontSize: 8 },
-    headStyles: { fillColor: [51, 51, 51] },
+    styles: { ...TABLE_STYLES, fontSize: 8 },
   });
 
-  footer(doc);
+  finish(doc, title);
   doc.save(`bata-store-${store.store_code}.pdf`);
 }
 
 export function exportOfflineStoresPdf(stores: StoreWithAssets[]) {
   const doc = new jsPDF();
-  header(doc, "Offline Store Report");
+  const title = "Offline Store Report";
 
   const offline = stores.filter((s) => s.overall_status === "Offline" || s.overall_status === "Unknown");
   doc.setFontSize(11);
   doc.text(`${offline.length} store(s) offline or unknown`, 14, 30);
 
   autoTable(doc, {
+    ...TABLE_THEME,
     startY: 36,
     head: [["Store Code", "Store Name", "Zone", "Status", "Supplier", "NVR Online", "Last Verified"]],
     body: offline.map((s) => [
@@ -180,10 +200,9 @@ export function exportOfflineStoresPdf(stores: StoreWithAssets[]) {
       s.asset?.nvr_online ? "Yes" : "No",
       s.hikconnect?.last_verified_date ?? "—",
     ]),
-    headStyles: { fillColor: [215, 25, 32] },
-    styles: { fontSize: 8 },
+    styles: { ...TABLE_STYLES, fontSize: 8 },
   });
 
-  footer(doc);
+  finish(doc, title);
   doc.save("bata-offline-stores.pdf");
 }

@@ -106,7 +106,7 @@ export default function ReportsPage() {
     setBusy(true);
     try {
       const extra = { tierByStore, history: await fetchAllSerialHistory() };
-      if (format === "excel") exportStoresToExcel(assetStores, `bata-asset-register${suffix}.xlsx`, extra);
+      if (format === "excel") await exportStoresToExcel(assetStores, `bata-asset-register${suffix}.xlsx`, extra);
       else exportAssetRegisterPdf(assetStores, extra, `bata-asset-register${suffix}.pdf`);
     } catch (e) {
       console.error("Asset Register export failed:", e);
@@ -116,28 +116,40 @@ export default function ReportsPage() {
     }
   }
 
-  function downloadExcel() {
-    if (report === "asset") return void downloadAsset("excel");
+  async function downloadExcel() {
+    if (report === "asset") return downloadAsset("excel");
+    setBusy(true);
+    try {
+      await buildExcel();
+    } catch (e) {
+      console.error("Excel export failed:", e);
+      alert("สร้างไฟล์ไม่สำเร็จ กรุณาลองใหม่");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function buildExcel() {
     if (report === "status") {
-      if (scope === "offline") exportStoresToExcel(offlineStores, "bata-offline-stores.xlsx");
-      else exportExecutiveSummaryToExcel(liveRows, lastSyncIso, tickets, recoveryStageHistory);
+      if (scope === "offline") await exportStoresToExcel(offlineStores, "bata-offline-stores.xlsx");
+      else await exportExecutiveSummaryToExcel(liveRows, lastSyncIso, tickets, recoveryStageHistory);
       return;
     }
     if (report === "work") {
       if (scope === "zone") {
         const zoneStores = stores.filter((s) => zoneCode(s.zone) === selectedZone);
-        exportWorkOrdersToExcel(zoneStores, tickets, recoveryStageHistory, `zone-${selectedZone}-store-detail.xlsx`);
+        await exportWorkOrdersToExcel(zoneStores, tickets, recoveryStageHistory, `zone-${selectedZone}-store-detail.xlsx`);
       } else {
         const batch = workOrderBatches.find((b) => b.name === selectedBatchName);
         if (!batch) return;
         const batchStores = stores.filter((s) => s.batch_id === batch.id);
-        exportWorkOrdersToExcel(batchStores, tickets, recoveryStageHistory, `${batch.name.replace(/[^\w\- ]+/g, "").trim()}.xlsx`);
+        await exportWorkOrdersToExcel(batchStores, tickets, recoveryStageHistory, `${batch.name.replace(/[^\w\- ]+/g, "").trim()}.xlsx`);
       }
       return;
     }
     const zone = scope === "zone" ? selectedSurveyZone : "";
     const surveyStores = zone ? stores.filter((s) => zoneCode(s.zone) === zone) : stores;
-    exportSurveyToExcel(surveyStores, audits, zone ? `bata-survey-report-zone-${zone}.xlsx` : "bata-survey-report.xlsx");
+    await exportSurveyToExcel(surveyStores, audits, zone ? `bata-survey-report-zone-${zone}.xlsx` : "bata-survey-report.xlsx");
   }
 
   function downloadPdf() {

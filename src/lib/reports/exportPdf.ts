@@ -1,6 +1,8 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import type { StoreWithAssets, MaintenanceRecord } from "@/types/database";
+import type { PriorityTier } from "@/lib/installation";
+import { currentSerialChange } from "@/lib/reports/serialHistory";
+import type { StoreWithAssets, MaintenanceRecord, DeviceSerialChange } from "@/types/database";
 import { regionFromZone, zoneCode } from "@/lib/recovery";
 import { getStatusLabel } from "@/components/ui/Badge";
 import { countLiveStatuses, formatDateTime, type LiveRow } from "@/lib/monitoring";
@@ -35,32 +37,42 @@ function footer(doc: jsPDF) {
 
 // Same column set as exportStoresToExcel (the Excel export) — kept in sync
 // so the two buttons never disagree on what "Asset Register" contains.
-export function exportAssetRegisterPdf(stores: StoreWithAssets[]) {
-  const doc = new jsPDF();
+export function exportAssetRegisterPdf(
+  stores: StoreWithAssets[],
+  { tierByStore, history }: { tierByStore: Map<string, PriorityTier>; history: DeviceSerialChange[] },
+  filename = "bata-asset-register.pdf"
+) {
+  const doc = new jsPDF({ orientation: "landscape" });
   header(doc, "Asset Register");
 
   autoTable(doc, {
     startY: 28,
-    head: [["Store Code", "Store Name", "Region", "Zone", "Status", "NVR Brand", "NVR Model", "NVR Serial", "NVR Online", "Cameras Total", "HDD Capacity"]],
-    body: stores.map((s) => [
+    head: [["Store Code", "Store Name", "Top", "Region", "Zone", "Status", "NVR Brand", "NVR Model", "NVR Serial", "Previous Serial", "Changed On", "NVR Online", "Cameras Total", "HDD Capacity"]],
+    body: stores.map((s) => {
+      const change = currentSerialChange(s, history);
+      return [
       s.store_code,
       s.store_name,
+      tierByStore.get(s.id) ?? "",
       regionFromZone(s.zone),
       zoneCode(s.zone),
       getStatusLabel(s.overall_status),
       s.asset?.nvr_brand ?? "",
       s.asset?.nvr_model ?? "",
       s.asset?.nvr_serial ?? "",
+      change?.old_serial ?? "",
+      change?.changed_on ?? "",
       s.asset?.nvr_online ? "Yes" : "No",
       s.asset?.camera_total != null ? String(s.asset.camera_total) : "",
       s.asset?.hdd_capacity ?? "",
-    ]),
+      ];
+    }),
     headStyles: { fillColor: [215, 25, 32] },
     styles: { fontSize: 7 },
   });
 
   footer(doc);
-  doc.save("bata-asset-register.pdf");
+  doc.save(filename);
 }
 
 /**

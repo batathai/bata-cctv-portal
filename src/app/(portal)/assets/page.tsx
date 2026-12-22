@@ -8,7 +8,6 @@ import { useAppData } from "@/components/providers/AppDataProvider";
 import { Card, SectionTitle } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Select } from "@/components/ui/Select";
-import { ExportButtons } from "@/components/reports/ExportButtons";
 import { DeviceDot, DeviceDotLegend } from "@/components/status/DeviceDot";
 import { useMonitoring } from "@/components/providers/MonitoringProvider";
 import { RepairLink, repairReason, CAMERA_ISSUE_REMARK } from "@/components/status/RepairLink";
@@ -68,7 +67,7 @@ function AssetRegisterContent() {
   // re-mounts this page fresh. Mirrors the same fix on the Dashboard page.
   const regionFilter = searchParams.get("region") ?? "";
   const zoneFilter = searchParams.get("zone") ?? "";
-  // "Top 20" / "Top 50" — matches the badge next to the store name.
+  // "Top 20" / "Top 50" match the badge next to the store name; "Top 1-50" is both.
   const tierFilter = searchParams.get("tier") ?? "";
   const [q, setQ] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("store_code");
@@ -97,7 +96,7 @@ function AssetRegisterContent() {
   const filtered = stores
     .filter((s) => !regionFilter || regionFromZone(s.zone) === regionFilter)
     .filter((s) => !zoneFilter || zoneCode(s.zone) === zoneFilter)
-    .filter((s) => !tierFilter || tierByStore.get(s.id) === tierFilter)
+    .filter((s) => !tierFilter || (tierFilter === "Top 1-50" ? tierByStore.has(s.id) : tierByStore.get(s.id) === tierFilter))
     .filter((s) =>
       (s.store_name + s.store_code + (s.province ?? "") + zoneCode(s.zone) + getAreaLabel(s.zone)).toLowerCase().includes(q.toLowerCase())
     );
@@ -140,7 +139,7 @@ function AssetRegisterContent() {
         <div className="flex flex-wrap items-center gap-2">
           <Select value={regionFilter} onChange={onRegionChange} options={["Bangkok", "Upcountry"]} placeholder="Region" />
           <Select value={zoneFilter} onChange={(v) => setFilters({ zone: v })} options={zoneOptions.map((z) => z.code)} placeholder="Zone" />
-          <Select value={tierFilter} onChange={(v) => setFilters({ tier: v })} options={["Top 20", "Top 50"]} placeholder="Top" />
+          <Select value={tierFilter} onChange={(v) => setFilters({ tier: v })} options={["Top 20", "Top 50", "Top 1-50"]} placeholder="Top" />
           <div className="relative">
             <Search size={13} className="absolute left-2.5 top-2.5 text-ink-faint" />
             <input
@@ -150,7 +149,6 @@ function AssetRegisterContent() {
               className="pl-8 pr-3 py-1.5 text-sm rounded-md border border-black/10 dark:border-white/10 bg-surface-muted dark:bg-white/5 outline-none focus:border-brand w-60"
             />
           </div>
-          <ExportButtons stores={filtered} reportType="asset-register" />
         </div>
       </div>
 

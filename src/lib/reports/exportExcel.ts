@@ -1,5 +1,7 @@
 import * as XLSX from "xlsx";
-import type { StoreWithAssets, MaintenanceRecord, IncidentTicket, RecoveryStatus, RecoveryStageHistoryEntry, AuditRecord } from "@/types/database";
+import type { StoreWithAssets, MaintenanceRecord, IncidentTicket, RecoveryStatus, RecoveryStageHistoryEntry, AuditRecord, DeviceSerialChange } from "@/types/database";
+import type { PriorityTier } from "@/lib/installation";
+import { currentSerialChange } from "@/lib/reports/serialHistory";
 import { regionFromZone, zoneCode, deriveRecoveryStatus, getEffectiveRecoveryStage, needsRepair, hasWorkOrder } from "@/lib/recovery";
 import { getStatusLabel } from "@/components/ui/Badge";
 import { countLiveStatuses, formatDateTime, type LiveRow } from "@/lib/monitoring";
@@ -14,23 +16,52 @@ function download(wb: XLSX.WorkBook, filename: string) {
 // Hik-Connect Owner, Cameras Working, Cameras Failed, Province, Supplier —
 // everything else (including NVR Brand/Model/Serial/Online, Cameras Total,
 // HDD Capacity) stays, since those were never asked to be removed.
-export function exportStoresToExcel(stores: StoreWithAssets[], filename = "bata-asset-register.xlsx") {
-  const rows = stores.map((s) => ({
+export function exportStoresToExcel(
+  stores: StoreWithAssets[],
+  filename = "bata-asset-register.xlsx",
+  // Asset Register only: adds the Top and old-serial columns plus a history sheet.
+  extra?: { tierByStore: Map<string, PriorityTier>; history: DeviceSerialChange[] }
+) {
+  const rows = stores.map((s) => {
+    const change = extra && currentSerialChange(s, extra.history);
+    return {
     "Store Code": s.store_code,
     "Store Name": s.store_name,
+    ...(extra && { Top: extra.tierByStore.get(s.id) ?? "" }),
     Region: regionFromZone(s.zone),
     Zone: zoneCode(s.zone),
     Status: getStatusLabel(s.overall_status),
     "NVR Brand": s.asset?.nvr_brand ?? "",
     "NVR Model": s.asset?.nvr_model ?? "",
     "NVR Serial": s.asset?.nvr_serial ?? "",
+    ...(extra && { "Previous Serial": change?.old_serial ?? "", "Serial Changed On": change?.changed_on ?? "" }),
     "NVR Online": s.asset?.nvr_online ? "Yes" : "No",
     "Cameras Total": s.asset?.camera_total ?? "",
     "HDD Capacity": s.asset?.hdd_capacity ?? "",
-  }));
+    };
+  });
   const ws = XLSX.utils.json_to_sheet(rows);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Asset Register");
+  if (extra) {
+    const historyRows = stores.flatMap((s) =>
+      extra.history
+        .filter((h) => h.store_id === s.id)
+        .reverse() // oldest first within a store
+        .map((h) => ({
+          "Store Code": s.store_code,
+          "Store Name": s.store_name,
+          Top: extra.tierByStore.get(s.id) ?? "",
+          "Old Serial": h.old_serial ?? "",
+          "New Serial": h.new_serial,
+          "Changed On": h.changed_on,
+          Source: h.source,
+          Note: h.note ?? "",
+        }))
+    );
+    const header = ["Store Code", "Store Name", "Top", "Old Serial", "New Serial", "Changed On", "Source", "Note"];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(historyRows, { header }), "Serial History");
+  }
   download(wb, filename);
 }
 

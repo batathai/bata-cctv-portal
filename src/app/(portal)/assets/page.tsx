@@ -8,7 +8,6 @@ import { useAppData } from "@/components/providers/AppDataProvider";
 import { Card, SectionTitle } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Select } from "@/components/ui/Select";
-import { ExportButtons } from "@/components/reports/ExportButtons";
 import { DeviceDot, DeviceDotLegend } from "@/components/status/DeviceDot";
 import { useMonitoring } from "@/components/providers/MonitoringProvider";
 import { RepairLink, repairReason, CAMERA_ISSUE_REMARK } from "@/components/status/RepairLink";
@@ -150,11 +149,6 @@ function AssetRegisterContent() {
               className="pl-8 pr-3 py-1.5 text-sm rounded-md border border-black/10 dark:border-white/10 bg-surface-muted dark:bg-white/5 outline-none focus:border-brand w-60"
             />
           </div>
-          <ExportButtons
-            stores={sorted}
-            reportType="asset-register"
-            fileSuffix={tierFilter ? `-${tierFilter.toLowerCase().replace(" ", "")}` : ""}
-          />
         </div>
       </div>
 

@@ -94,7 +94,9 @@ interface AppDataContextValue {
   filters: Filters;
   setFilters: (f: Filters) => void;
   allStores: StoreWithAssets[];
-  stores: StoreWithAssets[]; // role + filter scoped
+  stores: StoreWithAssets[]; // open stores only, role + filter scoped
+  closedStores: StoreWithAssets[]; // stores.is_active = false — history view only
+  openStoreCount: number; // all open stores, ignoring filters
   maintenance: MaintenanceRecord[];
   audits: AuditRecord[];
   vendorQuotations: VendorQuotation[];
@@ -245,13 +247,22 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // A closed store (is_active = false) drops out of every day-to-day list and
+  // count. allStores keeps it, so import never re-creates it as a new store.
+  const openStores = useMemo(() => allStores.filter((s) => s.is_active !== false), [allStores]);
+  const closedStores = useMemo(() => allStores.filter((s) => s.is_active === false), [allStores]);
+  const openInstallationProjects = useMemo(() => {
+    const closed = new Set(closedStores.map((s) => s.id));
+    return installationProjects.filter((p) => !closed.has(p.store_id));
+  }, [installationProjects, closedStores]);
+
   const stores = useMemo(() => {
-    let list = allStores;
+    let list = openStores;
     if (filters.region) list = list.filter((s) => regionFromZone(s.zone) === filters.region);
     if (filters.zone) list = list.filter((s) => zoneCode(s.zone) === filters.zone);
     if (filters.status) list = list.filter((s) => s.overall_status === filters.status);
     return list;
-  }, [allStores, filters]);
+  }, [openStores, filters]);
 
   async function runImport(
     targetTable: TargetTable,
@@ -911,13 +922,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     setFilters,
     allStores,
     stores,
+    closedStores,
+    openStoreCount: openStores.length,
     maintenance,
     audits,
     vendorQuotations,
     tickets,
     recoveryStageHistory,
     workOrderBatches,
-    installationProjects,
+    installationProjects: openInstallationProjects,
     installationStageHistory,
     attachments,
     suppliers: SUPPLIERS,

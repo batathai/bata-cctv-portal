@@ -35,7 +35,6 @@ export const MAX_MUTE_DAYS = 30;
 export const REPAIR_SUGGEST_MINUTES = 24 * 60;
 /** Same threshold in words, for legends and footnotes. */
 export const REPAIR_SUGGEST_LABEL = "1 วัน";
-export const TOTAL_STORES_TARGET = 194;
 const TZ = "Asia/Bangkok";
 
 // ---------- time ----------

@@ -69,7 +69,7 @@ export function DeviceIdentityCard({ store, canEdit }: { store: StoreWithAssets;
     }
   }
 
-  const otherStores = allStores.filter((s) => s.store_code !== store.store_code);
+  const otherStores = allStores.filter((s) => s.store_code !== store.store_code && s.is_active !== false);
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-4">

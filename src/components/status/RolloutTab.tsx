@@ -6,13 +6,13 @@ import { Loader2 } from "lucide-react";
 import { useAppData } from "@/components/providers/AppDataProvider";
 import { useMonitoring } from "@/components/providers/MonitoringProvider";
 import { Card } from "@/components/ui/Card";
-import { formatSeen, regionKey, TOTAL_STORES_TARGET, ZONES_BY_REGION } from "@/lib/monitoring";
+import { formatSeen, regionKey, ZONES_BY_REGION } from "@/lib/monitoring";
 import { zoneCode } from "@/lib/recovery";
 import { canManageMasterData } from "@/lib/rbac";
 
-/** Tab 3 of /status: how many of the 194 stores are monitored, and what needs checking (R1, R9). */
+/** Tab 3 of /status: how many open stores are monitored, and what needs checking (R1, R9). */
 export function RolloutTab() {
-  const { stores, role } = useAppData();
+  const { stores, role, openStoreCount } = useAppData();
   const { monitorByStore, latestRun, health, setMonitored } = useMonitoring();
   const canEdit = canManageMasterData(role);
   const [view, setView] = useState<"pending" | "monitored">("pending");
@@ -22,7 +22,7 @@ export function RolloutTab() {
   const [error, setError] = useState<string | null>(null);
 
   const monitoredCount = stores.filter((s) => monitorByStore.get(s.id)?.monitored).length;
-  const pct = Math.round((monitoredCount / TOTAL_STORES_TARGET) * 100);
+  const pct = Math.round((monitoredCount / Math.max(openStoreCount, 1)) * 100);
   const weekAgo = Date.now() - 7 * 86400000;
   const addedThisWeek = stores.filter((s) => {
     const m = monitorByStore.get(s.id);
@@ -74,7 +74,7 @@ export function RolloutTab() {
           <div className="text-sm text-ink-soft dark:text-white/60">สาขาที่เฝ้าอยู่</div>
           <div className="font-display text-4xl font-bold text-ink dark:text-white">
             {monitoredCount}
-            <span className="text-lg font-medium text-ink-faint"> / {TOTAL_STORES_TARGET}</span>
+            <span className="text-lg font-medium text-ink-faint"> / {openStoreCount}</span>
           </div>
           <div className="h-2.5 bg-black/5 dark:bg-white/10 rounded-full overflow-hidden">
             <div className="h-full bg-brand rounded-full" style={{ width: `${Math.min(100, pct)}%` }} />

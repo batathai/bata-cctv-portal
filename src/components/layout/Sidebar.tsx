@@ -6,6 +6,7 @@ import clsx from "clsx";
 import {
   LayoutDashboard, Server, FileBarChart, Camera, X, ClipboardList, ClipboardCheck, Wifi,
 } from "lucide-react";
+import { useAppData } from "@/components/providers/AppDataProvider";
 import { useMonitoring } from "@/components/providers/MonitoringProvider";
 
 const NAV = [
@@ -20,9 +21,11 @@ const NAV = [
 export function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; onClose: () => void }) {
   const pathname = usePathname();
   const { monitors } = useMonitoring();
+  const { closedStores } = useAppData();
+  const closedIds = new Set(closedStores.map((s) => s.id));
   // Unmuted, monitored stores Offline at the last sync (kept when the sync stops).
   const now = Date.now();
-  const offlineCount = monitors.filter((m) => m.monitored && m.state === "Offline" && !(m.muted_until && new Date(m.muted_until).getTime() > now)).length;
+  const offlineCount = monitors.filter((m) => !closedIds.has(m.store_id) && m.monitored && m.state === "Offline" && !(m.muted_until && new Date(m.muted_until).getTime() > now)).length;
 
   return (
     <>

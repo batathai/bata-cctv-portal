@@ -28,12 +28,12 @@ export const runtime = 'edge';
 export default function StoreDetailPage() {
   const { code } = useParams<{ code: string }>();
   const router = useRouter();
-  const { stores, loading, role } = useAppData();
+  const { stores, closedStores, loading, role } = useAppData();
   const [editing, setEditing] = useState(false);
 
   if (loading) return <div className="text-sm text-ink-faint">Loading…</div>;
 
-  const store = stores.find((s) => s.store_code === code);
+  const store = stores.find((s) => s.store_code === code) ?? closedStores.find((s) => s.store_code === code);
   if (!store) {
     return (
       <div className="text-sm text-ink-faint">
@@ -47,6 +47,9 @@ export default function StoreDetailPage() {
 
   return (
     <div className="space-y-4">
+      {store.is_active === false && (
+        <div className="rounded-md bg-black/5 dark:bg-white/10 px-4 py-2 text-sm">สาขานี้ปิดแล้ว — ข้อมูลเก็บไว้เป็นประวัติ</div>
+      )}
       <div className="flex items-center justify-between">
         <button onClick={() => router.back()} className="flex items-center gap-1.5 text-sm text-ink-soft dark:text-white/60 hover:text-brand">
           <ArrowLeft size={15} /> Back

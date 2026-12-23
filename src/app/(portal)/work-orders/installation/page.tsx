@@ -92,7 +92,7 @@ export default function InstallationBoardPage() {
             Timeline
           </Link>
           <Link href="/work-orders/installation/rollout" className="text-xs font-medium text-ink-soft dark:text-white/70 border border-black/10 dark:border-white/10 rounded-md px-3 py-2 hover:bg-surface-muted dark:hover:bg-white/5">
-            Rollout 194
+            Rollout
           </Link>
           <button
             onClick={() => exportInstallationExcel(filtered, storeById, vendorQuotations)}
@@ -202,7 +202,7 @@ export default function InstallationBoardPage() {
       {installationProjects.length === 0 && canManage && (
         <Card className="p-4">
           <SectionTitle icon={KanbanSquare}>เริ่มเปิดโปรเจกต์แรก</SectionTitle>
-          <p className="text-sm text-ink-faint">ยังไม่มี Installation Project — เปิดจากหน้า Rollout 194 หรือ Asset Register ของสาขานั้น ๆ</p>
+          <p className="text-sm text-ink-faint">ยังไม่มี Installation Project — เปิดจากหน้า Rollout หรือ Asset Register ของสาขานั้น ๆ</p>
         </Card>
       )}
     </div>

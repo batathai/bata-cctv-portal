@@ -9,9 +9,6 @@ import { zoneCode, getAreaLabel } from "@/lib/recovery";
 import { INSTALLATION_STAGES, getStageLabel } from "@/lib/installation";
 import type { InstallationStage } from "@/types/database";
 
-/** Total planned rollout size (R9) — the 194-store target the plan is scoped to. */
-const ROLLOUT_TARGET = 194;
-
 const STAGE_DOT: Record<InstallationStage, string> = {
   Quotation: "bg-status-partial/60",
   Permit: "bg-status-partial",
@@ -22,7 +19,7 @@ const STAGE_DOT: Record<InstallationStage, string> = {
 };
 
 export default function InstallationRolloutPage() {
-  const { stores, installationProjects, createInstallationProject, role, loading } = useAppData();
+  const { stores, installationProjects, createInstallationProject, role, loading, openStoreCount } = useAppData();
   const [wave, setWave] = useState("Wave 1: Top 20");
   const [opening, setOpening] = useState<string | null>(null);
 
@@ -69,7 +66,7 @@ export default function InstallationRolloutPage() {
       <div>
         <h1 className="font-display text-lg font-bold text-ink dark:text-white">Rollout Overview</h1>
         <p className="text-sm text-ink-faint mt-0.5">
-          เปิดแล้ว {installationProjects.length} / {ROLLOUT_TARGET} สาขา (แผนทั้งหมด)
+          เปิดแล้ว {installationProjects.length} / {openStoreCount} สาขา (แผนทั้งหมด)
         </p>
       </div>
 
@@ -141,7 +138,7 @@ export default function InstallationRolloutPage() {
           })}
         </div>
         <p className="text-[11px] text-ink-faint mt-3">
-          จุดเทา = ยังไม่เปิด Installation Project — คลิกเพื่อเปิดใน Wave ที่เลือก (เฉพาะ hq_admin) &middot; รายชื่อสาขาด้านบนคือสาขาที่มีอยู่ในระบบตอนนี้ ยังไม่ครบ {ROLLOUT_TARGET} ตามแผน
+          จุดเทา = ยังไม่เปิด Installation Project — คลิกเพื่อเปิดใน Wave ที่เลือก (เฉพาะ hq_admin) &middot; รายชื่อสาขาด้านบนคือสาขาที่มีอยู่ในระบบตอนนี้ ยังไม่ครบ {openStoreCount} ตามแผน
         </p>
       </Card>
     </div>

@@ -53,7 +53,8 @@ function sortValue(s: StoreWithAssets, key: SortKey): string | number {
 // useSearchParams() below opts this page into client-side rendering, which
 // Next.js requires wrapping in Suspense — see default export at the bottom.
 function AssetRegisterContent() {
-  const { stores, loading, tickets, role, installationProjects } = useAppData();
+  const { stores, closedStores, loading, tickets, role, installationProjects } = useAppData();
+  const [showClosed, setShowClosed] = useState(false);
   const tierByStore = useMemo(() => priorityTierByStoreId(installationProjects), [installationProjects]);
   const { monitorByStore, stale } = useMonitoring();
   const canEdit = canLogMaintenance(role);
@@ -93,7 +94,7 @@ function AssetRegisterContent() {
   // selectable/shown in the Zone dropdown.
   const zoneOptions = regionFilter ? ZONES.filter((z) => z.region === regionFilter) : ZONES;
 
-  const filtered = stores
+  const filtered = (showClosed ? [...stores, ...closedStores] : stores)
     .filter((s) => !regionFilter || regionFromZone(s.zone) === regionFilter)
     .filter((s) => !zoneFilter || zoneCode(s.zone) === zoneFilter)
     .filter((s) => !tierFilter || (tierFilter === "Top 1-50" ? tierByStore.has(s.id) : tierByStore.get(s.id) === tierFilter))
@@ -140,6 +141,12 @@ function AssetRegisterContent() {
           <Select value={regionFilter} onChange={onRegionChange} options={["Bangkok", "Upcountry"]} placeholder="Region" />
           <Select value={zoneFilter} onChange={(v) => setFilters({ zone: v })} options={zoneOptions.map((z) => z.code)} placeholder="Zone" />
           <Select value={tierFilter} onChange={(v) => setFilters({ tier: v })} options={["Top 20", "Top 50", "Top 1-50"]} placeholder="Top" />
+          {closedStores.length > 0 && (
+            <label className="flex items-center gap-1.5 text-xs text-ink-soft dark:text-white/60">
+              <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
+              แสดงสาขาที่ปิด ({closedStores.length})
+            </label>
+          )}
           <div className="relative">
             <Search size={13} className="absolute left-2.5 top-2.5 text-ink-faint" />
             <input
@@ -189,6 +196,9 @@ function AssetRegisterContent() {
                     <DeviceDot store={s} />
                     {s.store_name}
                     <PriorityBadge tier={tierByStore.get(s.id)} />
+                    {s.is_active === false && (
+                      <span className="text-[11px] rounded bg-black/10 dark:bg-white/10 px-1.5 py-0.5">ปิดสาขา</span>
+                    )}
                   </span>
                 </td>
                 <td className="py-2 pr-3 text-ink-soft dark:text-white/60">{zoneCode(s.zone)}</td>

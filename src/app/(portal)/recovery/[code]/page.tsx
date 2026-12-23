@@ -37,11 +37,11 @@ export const runtime = 'edge';
 export default function RecoveryStoreDetailPage() {
   const { code } = useParams<{ code: string }>();
   const router = useRouter();
-  const { stores, recoveryStageHistory, loading, role } = useAppData();
+  const { stores, closedStores, recoveryStageHistory, loading, role } = useAppData();
 
   if (loading) return <div className="text-sm text-ink-faint">Loading…</div>;
 
-  const store = stores.find((s) => s.store_code === code);
+  const store = stores.find((s) => s.store_code === code) ?? closedStores.find((s) => s.store_code === code);
   if (!store) {
     return (
       <div className="space-y-3">
